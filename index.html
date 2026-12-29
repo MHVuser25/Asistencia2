@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Asistencia QR</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { background:linear-gradient(135deg,#667eea,#764ba2); min-height:100vh; padding:20px; }
+  .container { max-width:500px; margin:0 auto; }
+  .card { background:#fff; border-radius:20px; padding:25px; box-shadow:0 20px 60px rgba(0,0,0,.3); margin-bottom:20px; }
+  h1 { text-align:center; color:#333; margin-bottom:20px; font-size:1.5rem; }
+  #reader { border-radius:15px; overflow:hidden; }
+  .btn { display:block; width:100%; padding:14px; border:none; border-radius:10px; 
+         font-size:1rem; font-weight:600; cursor:pointer; margin-top:15px; transition:.3s; }
+  .btn-primary { background:#667eea; color:#fff; }
+  .btn-primary:hover { background:#5568d3; }
+  .btn-danger { background:#e74c3c; color:#fff; }
+  .result { text-align:center; padding:20px; border-radius:15px; margin-top:15px; font-weight:600; }
+  .success { background:#d4edda; color:#155724; border:2px solid #28a745; }
+  .error { background:#f8d7da; color:#721c24; border:2px solid #dc3545; }
+  .info { background:#d1ecf1; color:#0c5460; border:2px solid #17a2b8; }
+  .links { text-align:center; margin-top:15px; }
+  .links a { color:#fff; margin:0 10px; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>📋 Registro de Asistencia</h1>
+    <div id="reader"></div>
+    <button id="startBtn" class="btn btn-primary">▶ Iniciar Escaneo</button>
+    <button id="stopBtn" class="btn btn-danger" style="display:none">⏹ Detener</button>
+    <div id="result"></div>
+  </div>
+  <div class="links">
+    <a href="admin.html">⚙ Administración</a>
+  </div>
+</div>
+
+<script>
+const READER_ID = "reader";
+let html5QrCode = null;
+let scanning = false;
+
+// Inicializar datos
+function initData() {
+  if (!localStorage.getItem('empleados')) localStorage.setItem('empleados', JSON.stringify([]));
+  if (!localStorage.getItem('registros')) localStorage.setItem('registros', JSON.stringify([]));
+}
+initData();
+
+// Registrar asistencia
+function registrarAsistencia(codigoQR) {
+  const empleados = JSON.parse(localStorage.getItem('empleados'));
+  const empleado = empleados.find(e => e.codigo === codigoQR);
+  const resultDiv = document.getElementById('result');
+  
+  if (!empleado) {
+    resultDiv.className = 'result error';
+    resultDiv.innerHTML = `❌ Código no registrado: ${codigoQR}`;
+    beep(false);
+    return;
+  }
+  
+  const ahora = new Date();
+  const fecha = ahora.toISOString().split('T')[0];
+  const hora = ahora.toTimeString().split(' ')[0];
+  const registros = JSON.parse(localStorage.getItem('registros'));
+  
+  // Verificar si ya registró entrada hoy
+  const registroHoy = registros.find(r => r.empleadoId === empleado.id && r.fecha === fecha && !r.salida);
+  
+  if (registroHoy) {
+    // Registrar salida
+    registroHoy.salida = hora;
+    localStorage.setItem('registros', JSON.stringify(registros));
+    resultDiv.className = 'result success';
+    resultDiv.innerHTML = `✅ Salida registrada<br><strong>${empleado.nombre}</strong><br>${hora}`;
+  } else {
+    // Registrar entrada
+    registros.push({
+      id: Date.now(),
+      empleadoId: empleado.id,
+      nombre: empleado.nombre,
+      fecha,
+      entrada: hora,
+      salida: null
+    });
+    localStorage.setItem('registros', JSON.stringify(registros));
+    resultDiv.className = 'result success';
+    resultDiv.innerHTML = `✅ Entrada registrada<br><strong>${empleado.nombre}</strong><br>${hora}`;
+  }
+  beep(true);
+}
+
+// Sonido
+function beep(ok) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = ok ? 900 : 300;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+    osc.start(); osc.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+// Iniciar escaneo
+document.getElementById('startBtn').addEventListener('click', async () => {
+  if (scanning) return;
+  html5QrCode = new Html5Qrcode(READER_ID);
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      (decodedText) => {
+        if (!scanning) return;
+        scanning = false;
+        registrarAsistencia(decodedText);
+        setTimeout(() => scanning = true, 2000); // Anti-duplicados
+      },
+      () => {}
+    );
+    scanning = true;
+    document.getElementById('startBtn').style.display = 'none';
+    document.getElementById('stopBtn').style.display = 'block';
+  } catch (err) {
+    alert('Error al iniciar cámara: ' + err);
+  }
+});
+
+document.getElementById('stopBtn').addEventListener('click', async () => {
+  if (html5QrCode) {
+    await html5QrCode.stop();
+    html5QrCode.clear();
+    scanning = false;
+    document.getElementById('startBtn').style.display = 'block';
+    document.getElementById('stopBtn').style.display = 'none';
+  }
+});
+</script>
+</body>
+</html>
