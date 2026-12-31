@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Administración - Asistencia QR</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { background:#f0f2f5; padding:20px; }
+  .container { max-width:1200px; margin:0 auto; }
+  h1 { color:#333; margin-bottom:20px; }
+  .tabs { display:flex; gap:10px; margin-bottom:20px; }
+  .tab { padding:10px 20px; background:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:600; }
+  .tab.active { background:#667eea; color:#fff; }
+  .panel { background:#fff; border-radius:15px; padding:25px; box-shadow:0 5px 20px rgba(0,0,0,.1); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:10px; margin-bottom:20px; }
+  input { padding:10px; border:1px solid #ddd; border-radius:8px; font-size:1rem; }
+  button.primary { padding:10px 20px; background:#667eea; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:600; }
+  button.danger { padding:5px 10px; background:#e74c3c; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:12px; text-align:left; border-bottom:1px solid #eee; }
+  th { background:#f8f9fa; font-weight:600; }
+  .qr-container { text-align:center; padding:15px; background:#f8f9fa; border-radius:10px; margin-top:10px; }
+  .qr-container canvas, .qr-container img { margin:0 auto; }
+  .hidden { display:none; }
+  .badge { padding:3px 8px; border-radius:5px; font-size:.85rem; }
+  .badge-ok { background:#d4edda; color:#155724; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚙ Panel de Administración</h1>
+  
+  <div class="tabs">
+    <button class="tab active" data-tab="empleados">👥 Empleados</button>
+    <button class="tab" data-tab="registros">📋 Registros</button>
+  </div>
+
+  <!-- Empleados -->
+  <div class="panel" id="panel-empleados">
+    <h2 style="margin-bottom:15px">Agregar Empleado</h2>
+    <div class="form-row">
+      <input type="text" id="nombre" placeholder="Nombre completo">
+      <input type="text" id="puesto" placeholder="Puesto">
+      <input type="text" id="codigo" placeholder="Código QR (ej: EMP001)">
+      <button class="primary" onclick="agregarEmpleado()">Agregar</button>
+    </div>
+    <button class="primary" onclick="generarCodigoAleatorio()" style="margin-bottom:20px;background:#28a745">
+      🎲 Generar código aleatorio
+    </button>
+    
+    <h2 style="margin-bottom:15px">Lista de Empleados</h2>
+    <table>
+      <thead>
+        <tr><th>Nombre</th><th>Puesto</th><th>Código</th><th>QR</th><th>Acciones</th></tr>
+      </thead>
+      <tbody id="tablaEmpleados"></tbody>
+    </table>
+  </div>
+
+  <!-- Registros -->
+  <div class="panel hidden" id="panel-registros">
+    <div style="display:flex;justify-content:space-between;margin-bottom:20px">
+      <h2>Historial de Asistencia</h2>
+      <button class="primary" onclick="exportarCSV()" style="background:#28a745">📥 Exportar CSV</button>
+    </div>
+    <input type="date" id="filtroFecha" onchange="renderRegistros()" style="margin-bottom:15px">
+    <button class="primary" onclick="document.getElementById('filtroFecha').value='';renderRegistros()" style="margin-left:10px">Limpiar filtro</button>
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Empleado</th><th>Entrada</th><th>Salida</th><th>Horas</th></tr>
+      </thead>
+      <tbody id="tablaRegistros"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function getData(key) { return JSON.parse(localStorage.getItem(key) || '[]'); }
+function setData(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+// Generar código aleatorio
+function generarCodigoAleatorio() {
+  const codigo = 'EMP' + Math.floor(1000 + Math.random() * 9000);
+  document.getElementById('codigo').value = codigo;
+}
+
+// Agregar empleado
+function agregarEmpleado() {
+  const nombre = document.getElementById('nombre').value.trim();
+  const puesto = document.getElementById('puesto').value.trim();
+  const codigo = document.getElementById('codigo').value.trim();
+  
+  if (!nombre || !codigo) return alert('Nombre y código son obligatorios');
+  
+  const empleados = getData('empleados');
+  if (empleados.find(e => e.codigo === codigo)) return alert('Ese código ya existe');
+  
+  empleados.push({ id: Date.now(), nombre, puesto, codigo });
+  setData('empleados', empleados);
+  document.getElementById('nombre').value = '';
+  document.getElementById('puesto').value = '';
+  document.getElementById('codigo').value = '';
+  renderEmpleados();
+}
+
+// Eliminar empleado
+function eliminarEmpleado(id) {
+  if (!confirm('¿Eliminar empleado?')) return;
+  const empleados = getData('empleados').filter(e => e.id !== id);
+  setData('empleados', empleados);
+  renderEmpleados();
+}
+
+// Ver QR
+function verQR(codigo) {
+  const empleados = getData('empleados');
+  const emp = empleados.find(e => e.codigo === codigo);
+  if (!emp) return;
+  
+  const modal = window.open('', '_blank', 'width=400,height=500');
+  modal.document.write(`
+    <html><head><title>QR - ${emp.nombre}</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>
+    <style>body{text-align:center;padding:30px;font-family:sans-serif}</style>
+    </head><body>
+      <h2>${emp.nombre}</h2>
+      <p>${emp.puesto || ''}</p>
+      <div id="qr"></div>
+      <p><strong>${emp.codigo}</strong></p>
+      <button onclick="window.print()">🖨 Imprimir</button>
+      <script>new QRCode(document.getElementById('qr'),{text:'${emp.codigo}',width:250,height:250});<\/script>
+    </body></html>
+  `);
+}
+
+// Renderizar empleados
+function renderEmpleados() {
+  const empleados = getData('empleados');
+  const tbody = document.getElementById('tablaEmpleados');
+  tbody.innerHTML = empleados.map(e => `
+    <tr>
+      <td>${e.nombre}</td>
+      <td>${e.puesto || '-'}</td>
+      <td><code>${e.codigo}</code></td>
+      <td><button class="primary" style="padding:5px 10px;font-size:.85rem" onclick="verQR('${e.codigo}')">📱 Ver QR</button></td>
+      <td><button class="danger" onclick="eliminarEmpleado(${e.id})">Eliminar</button></td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" style="text-align:center;padding:30px;color:#999">No hay empleados registrados</td></tr>';
+}
+
+// Renderizar registros
+function renderRegistros() {
+  let registros = getData('registros');
+  const fecha = document.getElementById('filtroFecha').value;
+  if (fecha) registros = registros.filter(r => r.fecha === fecha);
+  
+  registros.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.entrada.localeCompare(a.entrada));
+  
+  const tbody = document.getElementById('tablaRegistros');
+  tbody.innerHTML = registros.map(r => {
+    let horas = '-';
+    if (r.entrada && r.salida) {
+      const [h1,m1] = r.entrada.split(':').map(Number);
+      const [h2,m2] = r.salida.split(':').map(Number);
+      const mins = (h2*60+m2) - (h1*60+m1);
+      horas = `${Math.floor(mins/60)}h ${mins%60}m`;
+    }
+    return `
+      <tr>
+        <td>${r.fecha}</td>
+        <td>${r.nombre}</td>
+        <td>${r.entrada}</td>
+        <td>${r.salida || '<span class="badge badge-ok">En turno</span>'}</td>
+        <td>${horas}</td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;padding:30px;color:#999">No hay registros</td></tr>';
+}
+
+// Exportar CSV
+function exportarCSV() {
+  const registros = getData('registros');
+  if (!registros.length) return alert('No hay registros');
+  
+  let csv = 'Fecha,Empleado,Entrada,Salida\n';
+  registros.forEach(r => {
+    csv += `${r.fecha},"${r.nombre}",${r.entrada || ''},${r.salida || ''}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `asistencia_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+    document.getElementById('panel-' + tab.dataset.tab).classList.remove('hidden');
+  });
+});
+
+// Init
+renderEmpleados();
+renderRegistros();
+</script>
+</body>
+</html>
