@@ -1,146 +1,171 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<title>Sistema de Asistencia QR</title>
-<script src="https://unpkg.com/html5-qrcode"></script>
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
-  body { background:linear-gradient(135deg,#667eea,#764ba2); min-height:100vh; padding:20px; }
-  .container { max-width:500px; margin:0 auto; }
-  .card { background:#fff; border-radius:20px; padding:25px; box-shadow:0 20px 60px rgba(0,0,0,.3); margin-bottom:20px; }
-  h1 { text-align:center; color:#333; margin-bottom:20px; font-size:1.5rem; }
-  #reader { border-radius:15px; overflow:hidden; }
-  .btn { display:block; width:100%; padding:14px; border:none; border-radius:10px; 
-         font-size:1rem; font-weight:600; cursor:pointer; margin-top:15px; transition:.3s; }
-  .btn-primary { background:#667eea; color:#fff; }
-  .btn-primary:hover { background:#5568d3; }
-  .btn-danger { background:#e74c3c; color:#fff; }
-  .result { text-align:center; padding:20px; border-radius:15px; margin-top:15px; font-weight:600; }
-  .success { background:#d4edda; color:#155724; border:2px solid #28a745; }
-  .error { background:#f8d7da; color:#721c24; border:2px solid #dc3545; }
-  .info { background:#d1ecf1; color:#0c5460; border:2px solid #17a2b8; }
-  .links { text-align:center; margin-top:15px; }
-  .links a { color:#fff; margin:0 10px; text-decoration:none; }
-</style>
-</head>
-<body>
-<div class="container">
-  <div class="card">
-    <h1>📋 Registro de Asistencia</h1>
-    <div id="reader"></div>
-    <button id="startBtn" class="btn btn-primary">▶ Iniciar Escaneo</button>
-    <button id="stopBtn" class="btn btn-danger" style="display:none">⏹ Detener</button>
-    <div id="result"></div>
-  </div>
-  <div class="links">
-    <a href="admin.html">⚙ Administración</a>
-  </div>
-</div>
+<link rel="stylesheet" href="menu.css">
+  <div class="pt-table desktop-768">
+    <div class="pt-tablecell page-home relative" style="background-image: url(https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1500&q=80);
+    background-position: center;
+    background-size: cover;">
+                    <div class="overlay"></div>
 
-<script>
-const READER_ID = "reader";
-let html5QrCode = null;
-let scanning = false;
+                    <div class="container">
+                        <div class="row">
+                            <div class="col-xs-12 col-md-offset-1 col-md-10 col-lg-offset-2 col-lg-8">
+                                <div class="page-title  home text-center">
+                                  <span class="heading-page"> Welcome to My Page
+                                  </span>
+                                    <p class="mt20">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.</p>
+                                </div>
 
-// Inicializar datos
-function initData() {
-  if (!localStorage.getItem('empleados')) localStorage.setItem('empleados', JSON.stringify([]));
-  if (!localStorage.getItem('registros')) localStorage.setItem('registros', JSON.stringify([]));
-}
-initData();
-
-// Registrar asistencia
-function registrarAsistencia(codigoQR) {
-  const empleados = JSON.parse(localStorage.getItem('empleados'));
-  const empleado = empleados.find(e => e.codigo === codigoQR);
-  const resultDiv = document.getElementById('result');
-  
-  if (!empleado) {
-    resultDiv.className = 'result error';
-    resultDiv.innerHTML = `❌ Código no registrado: ${codigoQR}`;
-    beep(false);
-    return;
-  }
-  
-  const ahora = new Date();
-  const fecha = ahora.toISOString().split('T')[0];
-  const hora = ahora.toTimeString().split(' ')[0];
-  const registros = JSON.parse(localStorage.getItem('registros'));
-  
-  // Verificar si ya registró entrada hoy
-  const registroHoy = registros.find(r => r.empleadoId === empleado.id && r.fecha === fecha && !r.salida);
-  
-  if (registroHoy) {
-    // Registrar salida
-    registroHoy.salida = hora;
-    localStorage.setItem('registros', JSON.stringify(registros));
-    resultDiv.className = 'result success';
-    resultDiv.innerHTML = `✅ Salida registrada<br><strong>${empleado.nombre}</strong><br>${hora}`;
-  } else {
-    // Registrar entrada
-    registros.push({
-      id: Date.now(),
-      empleadoId: empleado.id,
-      nombre: empleado.nombre,
-      fecha,
-      entrada: hora,
-      salida: null
-    });
-    localStorage.setItem('registros', JSON.stringify(registros));
-    resultDiv.className = 'result success';
-    resultDiv.innerHTML = `✅ Entrada registrada<br><strong>${empleado.nombre}</strong><br>${hora}`;
-  }
-  beep(true);
-}
-
-// Sonido
-function beep(ok) {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.frequency.value = ok ? 900 : 300;
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-    osc.start(); osc.stop(ctx.currentTime + 0.3);
-  } catch(e) {}
-}
-
-// Iniciar escaneo
-document.getElementById('startBtn').addEventListener('click', async () => {
-  if (scanning) return;
-  html5QrCode = new Html5Qrcode(READER_ID);
-  try {
-    await html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 250, height: 250 } },
-      (decodedText) => {
-        if (!scanning) return;
-        scanning = false;
-        registrarAsistencia(decodedText);
-        setTimeout(() => scanning = true, 2000); // Anti-duplicados
-      },
-      () => {}
-    );
-    scanning = true;
-    document.getElementById('startBtn').style.display = 'none';
-    document.getElementById('stopBtn').style.display = 'block';
-  } catch (err) {
-    alert('Error al iniciar cámara: ' + err);
-  }
-});
-
-document.getElementById('stopBtn').addEventListener('click', async () => {
-  if (html5QrCode) {
-    await html5QrCode.stop();
-    html5QrCode.clear();
-    scanning = false;
-    document.getElementById('startBtn').style.display = 'block';
-    document.getElementById('stopBtn').style.display = 'none';
-  }
-});
-</script>
-</body>
-</html>
+                                <div class="hexagon-menu clear">
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-universal-access"></i>
+                                                </span>
+                                                <span class="title">Welcome</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-bullseye"></i>
+                                                </span>
+                                                <span class="title">About</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-braille"></i>
+                                                </span>
+                                                <span class="title">Services</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>    
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-id-badge"></i>
+                                                </span>
+                                                <span class="title">Resume</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-life-ring"></i>
+                                                </span>
+                                                <span class="title">Works</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-clipboard"></i>
+                                                </span>
+                                                <span class="title">Testimonials</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                    <div class="hexagon-item">
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <div class="hex-item">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                        </div>
+                                        <a  class="hex-content">
+                                            <span class="hex-content-inner">
+                                                <span class="icon">
+                                                    <i class="fa fa-map-signs"></i>
+                                                </span>
+                                                <span class="title">Contact</span>
+                                            </span>
+                                            <svg viewBox="0 0 173.20508075688772 200" height="200" width="174" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M86.60254037844386 0L173.20508075688772 50L173.20508075688772 150L86.60254037844386 200L0 150L0 50Z" fill="#1e2530"></path></svg>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+  </main>
