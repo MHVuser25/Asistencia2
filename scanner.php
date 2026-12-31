@@ -1,7 +1,7 @@
 ﻿<?php
-$servername = "Filess.io.com:3306";
+$servername = "1ff02n.h.filess.io:3308";
 $username = "DBTelemetria_articlecry";
-$password = "846a5e21bf7478a9c8951e043c2fc2516f1c0589@1ff02n";
+$password = "846a5e21bf7478a9c8951e043c2fc2516f1c0589";
 $dbname = "DBTelemetria_articlecry";
 
 //$servername = "192.168.1.25";
