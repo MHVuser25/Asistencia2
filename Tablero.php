@@ -1,4 +1,5 @@
 <!doctype html>
+<?php
 <html>
 
 
@@ -597,7 +598,7 @@ window.onload=animateGauges;
 
     <div id="g1"></div>
     <div id="scan"></div>
-
+?>
   
 
 
