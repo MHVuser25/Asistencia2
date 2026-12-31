@@ -1,0 +1,12 @@
+database  if0_39220714_db_data
+
+
+MySQL Username if0_39220714 
+
+MySQL Password  VWVVr5zXD9  
+
+MySQL Database Name if0_39220714_XXX
+(see below)
+
+MySQL Hostname sql107.infinityfree.com
+MySQL Port (optional) 3306
